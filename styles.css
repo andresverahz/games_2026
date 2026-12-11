@@ -216,6 +216,8 @@ main {
 .card:focus-visible { outline: none; }
 .card:focus-visible .card-cover { outline: 2px solid var(--accent-2); outline-offset: 3px; }
 
+.footer p { margin: 0; }
+.footer-heart { display: inline-block; width: .95em; height: .95em; vertical-align: -.1em; fill: #8b8b99; }
 .footer {
   text-align: center;
   color: var(--muted);
@@ -805,14 +807,14 @@ main {
     flex-direction: column;
     overflow: hidden;
   }
-  body:has(#showcase:not([hidden])) .footer { display: none; }
+  body:has(#showcase:not([hidden])) .footer { padding: .25rem 1rem 1rem; }
   body:has(#showcase:not([hidden])) .hero { padding-block: 1.25rem 1rem; }
   body:has(#showcase:not([hidden])) .view-toggle { position: fixed; top: .9rem; right: 1.25rem; margin: 0; z-index: 20; }
   body:has(#showcase:not([hidden])) main {
     flex: 1;
     min-height: 0;
     width: min(1200px, 100% - 2rem);
-    padding-block: .75rem 3.5rem;
+    padding-block: .75rem 1rem;
   }
   .showcase {
     height: 100%;
@@ -853,4 +855,9 @@ main {
   .gallery { width: 100%; height: 100%; aspect-ratio: auto; }
   .gallery-thumbs { flex: none; }
   .thumb { width: 84px; }
+}
+
+/* Móvil: pie más compacto */
+@media (max-width: 700px) {
+  .footer { padding: .6rem 1rem .9rem; font-size: .78rem; }
 }
