@@ -20,7 +20,7 @@
 
     <div class="view-toggle" role="group" aria-label="Cambiar vista">
       <span class="view-toggle-pill" aria-hidden="true"></span>
-      <button type="button" data-view="carousel" aria-pressed="true" aria-label="Vista carrusel" title="Carrusel">
+      <button type="button" data-view="carousel" aria-pressed="true" aria-label="Vista ficha" title="Ficha">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="14" rx="2"/><path d="M2 8v8M22 8v8"/></svg>
       </button>
       <button type="button" data-view="grid" aria-pressed="false" aria-label="Vista cuadrícula" title="Cuadrícula">
@@ -30,13 +30,72 @@
   </header>
 
   <main>
-    <section class="view view-carousel slider" id="slider" aria-roledescription="carrusel" aria-label="Juegos terminados">
-      <div class="slider-bg" id="slider-bg" aria-hidden="true"></div>
-      <ul class="slider-viewport" id="viewport"></ul>
-      <button class="slider-btn prev" id="prev" type="button" aria-label="Juego anterior">&#8249;</button>
-      <button class="slider-btn next" id="next" type="button" aria-label="Juego siguiente">&#8250;</button>
-      <div class="slider-dots" id="dots" role="tablist" aria-label="Seleccionar juego"></div>
-      <div class="slider-progress" aria-hidden="true"><span id="progress"></span></div>
+    <section class="view view-carousel showcase" id="showcase" aria-label="Ficha del juego">
+      <div class="showcase-bg" aria-hidden="true"><div class="detail-bg" id="detail-bg"></div></div>
+
+      <!-- Flechas laterales para cambiar de juego (escritorio) -->
+      <button class="side-arrow prev" id="game-prev" type="button" aria-label="Juego anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+      <button class="side-arrow next" id="game-next" type="button" aria-label="Juego siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+
+      <!-- Solo en escritorio: carrusel general con todos los juegos -->
+      <nav class="games-strip" id="games-strip" aria-label="Todos los juegos"></nav>
+
+      <div class="detail-body">
+        <!-- Carátula: protagonista en escritorio; en móvil, grande y centrada (desliza para cambiar de juego) -->
+        <div class="hero-cover" id="hero-cover">
+          <img class="detail-cover" id="detail-cover" alt="" draggable="false">
+        </div>
+
+        <div class="detail-main" id="detail-main">
+          <div class="detail-info">
+            <div class="game-nav">
+              <span class="detail-num" id="detail-num"></span>
+            </div>
+            <h2 id="detail-title"></h2>
+            <p class="detail-meta" id="detail-meta"></p>
+            <p class="detail-desc" id="detail-desc"></p>
+          </div>
+
+          <div class="gallery-stage">
+            <div class="gallery" aria-roledescription="galería" aria-label="Capturas del juego">
+              <ul class="gallery-track" id="gallery-track"></ul>
+              <button class="gallery-btn prev" id="gallery-prev" type="button" aria-label="Captura anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <button class="gallery-btn next" id="gallery-next" type="button" aria-label="Captura siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+              <span class="gallery-count" id="gallery-count" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="gallery-thumbs" id="gallery-thumbs" role="tablist" aria-label="Elegir captura"></div>
+
+          <!-- Solo en móvil: carrusel horizontal con las capturas completas -->
+          <section class="shot-feed-wrap" aria-label="Todas las capturas">
+            <ul class="shot-feed" id="shot-feed"></ul>
+          </section>
+        </div>
+
+        <!-- Solo en móvil: cambiar de juego (barra fija en el borde inferior) -->
+        <nav class="game-switch" aria-label="Cambiar de juego">
+          <div class="game-switch-head">
+            <span>Juego <strong id="switch-num"></strong></span>
+            <span class="switch-progress" aria-hidden="true"><span id="switch-bar"></span></span>
+          </div>
+          <button class="prev-game" id="prev-game" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+            <img class="prev-game-cover" id="prev-game-cover" alt="">
+          </button>
+          <button class="next-game" id="next-game" type="button">
+            <img class="next-game-cover" id="next-game-cover" alt="">
+            <span class="next-game-text">
+              <small>Siguiente juego</small>
+              <strong id="next-game-title"></strong>
+            </span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </nav>
+      </div>
     </section>
 
     <section class="view view-grid" id="grid-view" aria-label="Cuadrícula de juegos" hidden>
@@ -47,6 +106,30 @@
   <footer class="footer">
     <p>Hecho con cariño · 2026</p>
   </footer>
+
+  <!-- Visor a pantalla completa con zoom -->
+  <dialog class="zoom" id="zoom" aria-label="Captura ampliada">
+    <div class="zoom-stage" id="zoom-stage">
+      <img class="zoom-img" id="zoom-img" alt="" draggable="false">
+    </div>
+    <div class="zoom-bar">
+      <span class="zoom-count" id="zoom-count"></span>
+      <div class="zoom-tools">
+        <button class="zoom-tool" id="zoom-out" type="button" aria-label="Alejar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg>
+        </button>
+        <button class="zoom-tool" id="zoom-in" type="button" aria-label="Acercar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg>
+        </button>
+        <button class="zoom-tool" id="zoom-close" type="button" aria-label="Cerrar visor">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+    <button class="zoom-nav prev" id="zoom-prev" type="button" aria-label="Captura anterior">&#8249;</button>
+    <button class="zoom-nav next" id="zoom-next" type="button" aria-label="Captura siguiente">&#8250;</button>
+    <p class="zoom-hint" id="zoom-hint"></p>
+  </dialog>
 
   <script src="app.js"></script>
 </body>
