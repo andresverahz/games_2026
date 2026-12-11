@@ -272,15 +272,21 @@ const strip = $("games-strip");
 const stripItems = GAMES.map((game, i) => {
   const b = el("button", { className: "strip-item", type: "button", ariaLabel: game.title, title: game.title }, [
     el("img", { src: game.cover, alt: "", loading: "lazy", decoding: "async", draggable: false }),
+    el("span", { className: "strip-num", textContent: pad(i + 1) }),
+    el("span", { className: "strip-title", textContent: game.title }),
   ]);
   b.addEventListener("click", () => {
-    if (i !== currentDetail) switchDetail(i - currentDetail);
+    if (isGridMode()) { // en la cuadrícula: abre la ficha de ese juego
+      if (viewBusy) return;
+      syncToggle("carousel", true);
+      exitGrid(i);
+    } else if (i !== currentDetail) switchDetail(i - currentDetail);
   });
   strip.append(b);
   return b;
 });
 
-function updateStrip() {
+function updateStrip(instant = false) {
   stripItems.forEach((b, k) => {
     b.classList.toggle("active", k === currentDetail);
     if (k === currentDetail) b.setAttribute("aria-current", "true");
@@ -290,7 +296,7 @@ function updateStrip() {
   if (a && strip.offsetParent !== null) {
     strip.scrollTo({
       left: a.offsetLeft - (strip.clientWidth - a.offsetWidth) / 2,
-      behavior: reduceMotion.matches ? "auto" : "smooth",
+      behavior: instant || reduceMotion.matches ? "auto" : "smooth",
     });
   }
 }
@@ -400,7 +406,7 @@ function preloadImage(src) {
 const animatedParts = () => [heroCover, ...detailMain.children].filter((n) => n.offsetParent !== null);
 
 async function switchDetail(step) {
-  if (showcase.hidden) return;
+  if (showcase.hidden || isGridMode()) return;
   if (switching) {
     queuedStep += step; // clics rápidos: se acumulan y se aplican al terminar
     return;
@@ -458,7 +464,7 @@ $("next-game").addEventListener("click", () => switchDetail(1));
 
 // Teclado: ← → cambian de juego (salvo con el visor abierto, que usa sus propias flechas)
 document.addEventListener("keydown", (e) => {
-  if (zoom.open || showcase.hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (zoom.open || showcase.hidden || isGridMode() || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   if (e.key === "ArrowRight") { e.preventDefault(); switchDetail(1); }
   if (e.key === "ArrowLeft") { e.preventDefault(); switchDetail(-1); }
@@ -542,22 +548,126 @@ window.addEventListener("resize", () => {
 const toggle = document.querySelector(".view-toggle");
 const gridView = $("grid-view");
 
-function setView(view, persist = true) {
-  const isGrid = view === "grid";
-  showcase.hidden = isGrid;
-  gridView.hidden = !isGrid;
+const desktopMq = window.matchMedia("(min-width: 701px)");
+let currentView = "carousel";
+let viewBusy = false;
+const isGridMode = () => showcase.classList.contains("is-grid");
+
+function syncToggle(view, persist) {
+  currentView = view;
   toggle.dataset.active = view;
   toggle.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
   if (persist) {
     try { localStorage.setItem(VIEW_KEY, view); } catch {}
   }
+}
+
+// En escritorio la cuadrícula es la propia tarjeta con las portadas ampliadas; en móvil sigue siendo una vista aparte
+function setView(view, persist = true, animate = false) {
+  const isGrid = view === "grid";
+  syncToggle(view, persist);
+  if (desktopMq.matches) {
+    gridView.hidden = true;
+    showcase.hidden = false;
+    if (isGrid === isGridMode()) return;
+    if (isGrid) enterGrid(animate);
+    else exitGrid(currentDetail, animate);
+    return;
+  }
+  showcase.classList.remove("is-grid");
+  showcase.hidden = isGrid;
+  gridView.hidden = !isGrid;
   // Al volver a mostrarse, el ancho de la galería cambia: realinear sin animación
   if (!isGrid) goToShot(shotIndex, false);
 }
 
+const stripRects = () => stripItems.map((b) => b.getBoundingClientRect());
+
+// FLIP: cada portada viaja desde su posición anterior hasta la nueva
+function flipStrip(first, duration = 520, stagger = 12, easing = "cubic-bezier(.22, .8, .24, 1)") {
+  const anims = [];
+  stripItems.forEach((b, k) => {
+    const f = first[k];
+    const l = b.getBoundingClientRect();
+    if (!l.width || !f.width) return;
+    const dx = f.left - l.left;
+    const dy = f.top - l.top;
+    const sx = f.width / l.width;
+    const sy = f.height / l.height;
+    b.style.transformOrigin = "0 0";
+    const a = b.animate(
+      [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transform: "none" }],
+      { duration, delay: k * stagger, easing, fill: "backwards" }
+    );
+    a.finished.then(() => { b.style.transformOrigin = ""; }).catch(() => {});
+    anims.push(a);
+  });
+  return anims;
+}
+
+function animateShowcaseHeight(h0, duration = 520) {
+  const h1 = showcase.getBoundingClientRect().height;
+  if (Math.abs(h1 - h0) < 2) return [];
+  showcase.style.overflow = "hidden";
+  const a = showcase.animate(
+    [{ height: `${h0}px` }, { height: `${h1}px` }],
+    { duration, easing: "cubic-bezier(.22, .8, .24, 1)" }
+  );
+  a.finished.then(() => { showcase.style.overflow = ""; }, () => { showcase.style.overflow = ""; });
+  return [a];
+}
+
+const detailParts = () => [detailBody, ...showcase.querySelectorAll(".side-arrow")].filter((n) => n.offsetParent !== null);
+
+async function enterGrid(animate) {
+  if (!animate || reduceMotion.matches) {
+    showcase.classList.add("is-grid");
+    return;
+  }
+  viewBusy = true;
+  const fadeOut = detailParts().map((n) => n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-in", fill: "forwards" }));
+  await Promise.all(fadeOut.map((a) => a.finished.catch(() => {})));
+  const first = stripRects();
+  const h0 = showcase.getBoundingClientRect().height;
+  strip.scrollLeft = 0;
+  showcase.classList.add("is-grid");
+  fadeOut.forEach((a) => a.cancel());
+  animateShowcaseHeight(h0);
+  const anims = flipStrip(first);
+  await Promise.all(anims.map((a) => a.finished.catch(() => {})));
+  viewBusy = false;
+}
+
+async function exitGrid(i, animate = true) {
+  if (!isGridMode()) return;
+  if (viewBusy) return;
+  const changed = i !== currentDetail;
+  const anim = animate && !reduceMotion.matches;
+  const first = anim ? stripRects() : null;
+  const h0 = showcase.getBoundingClientRect().height;
+  if (changed) { fillDetail(i); updateHash(); }
+  showcase.classList.remove("is-grid");
+  updateStrip(true);
+  goToShot(shotIndex, false);
+  if (!anim) return;
+  viewBusy = true;
+  animateShowcaseHeight(h0);
+  const anims = flipStrip(first);
+  const fades = detailParts().map((n) =>
+    n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: 220, easing: "ease-out", fill: "backwards" })
+  );
+  await Promise.all([...anims, ...fades].map((a) => a.finished.catch(() => {})));
+  viewBusy = false;
+}
+
 toggle.querySelectorAll("button").forEach((b) =>
-  b.addEventListener("click", () => setView(b.dataset.view))
+  b.addEventListener("click", () => {
+    if (viewBusy || b.dataset.view === currentView) return;
+    setView(b.dataset.view, true, true);
+  })
 );
+// Al cruzar el punto de corte entre móvil y escritorio, se reaplica la vista sin animar
+desktopMq.addEventListener("change", () => setView(currentView, false));
 
 /* ---------- Enlaces directos (#id) ---------- */
 function gameFromHash() {
